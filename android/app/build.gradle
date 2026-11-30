@@ -1,0 +1,97 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    namespace = "com.example.t_store"
+    compileSdk = 36
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "com.example.t_store"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdk = flutter.minSdkVersion
+        targetSdk = 36
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+        def isSplitPerAbi = project.hasProperty('split-per-abi') && project.property('split-per-abi').toString().toBoolean()
+        if (!isSplitPerAbi) {
+            ndk {
+                abiFilters "arm64-v8a"
+            }
+        }
+    }
+    flavorDimensions "default"
+productFlavors {
+    production {
+        dimension "default"
+        resValue "string", "app_name", "SHANZA"
+    }
+    development {
+        dimension "default"
+        applicationIdSuffix ".dev"
+        resValue "string", "app_name", "SHANZA Dev"
+    }
+}
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+gradle.projectsEvaluated {
+    tasks.register('syncDefaultDebugApk') {
+        doLast {
+            def flutterApkDir = file("${project.buildDir}/outputs/flutter-apk")
+            def devApk = file("${flutterApkDir}/app-development-debug.apk")
+            if (devApk.exists()) {
+                copy {
+                    from devApk
+                    into flutterApkDir
+                    rename { 'app-debug.apk' }
+                }
+            }
+        }
+    }
+    tasks.register('syncDefaultReleaseApk') {
+        doLast {
+            def flutterApkDir = file("${project.buildDir}/outputs/flutter-apk")
+            def prodApk = file("${flutterApkDir}/app-production-release.apk")
+            def devApk = file("${flutterApkDir}/app-development-release.apk")
+            def sourceApk = prodApk.exists() ? prodApk : devApk
+            if (sourceApk.exists()) {
+                copy {
+                    from sourceApk
+                    into flutterApkDir
+                    rename { 'app-release.apk' }
+                }
+            }
+        }
+    }
+    tasks.matching { it.name.startsWith('assemble') && it.name.endsWith('Debug') }.configureEach {
+        finalizedBy('syncDefaultDebugApk')
+    }
+    tasks.matching { it.name.startsWith('assemble') && it.name.endsWith('Release') }.configureEach {
+        finalizedBy('syncDefaultReleaseApk')
+    }
+}
